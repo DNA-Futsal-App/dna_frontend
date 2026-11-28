@@ -12,6 +12,7 @@ import {
 import type { ContextWindow, VotingContext, VotingReadiness } from "@/lib/popular-voting-types";
 import { AdminBatchScheduler } from "@/components/popular-voting/admin-batch-scheduler";
 import { AdminPopularResults } from "@/components/popular-voting/admin-popular-results";
+import { AdminManualRegistration } from "@/components/popular-voting/admin-manual-registration";
 
 
 const reason: Record<string, string> = {
@@ -43,6 +44,7 @@ export default function AdminPopularVotingPage() {
   const [loadingGroup, setLoadingGroup] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [registrationRevision, setRegistrationRevision] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -64,7 +66,7 @@ export default function AdminPopularVotingPage() {
       .then((value) => { if (active) { setContexts(value); setSelected(null); } })
       .catch((err: unknown) => { if (active) setError(err instanceof Error ? err.message : "Erro ao carregar categorias aprovadas."); });
     return () => { active = false; };
-  }, [editionId]);
+  }, [editionId, registrationRevision]);
 
   const key = selected ? votingContextKey(selected) : "";
   useEffect(() => {
@@ -151,6 +153,8 @@ export default function AdminPopularVotingPage() {
         {editions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select>
     </label>}
+    {!loading && editionId && <AdminManualRegistration key={editionId} editionId={editionId}
+      onRegistered={() => { setContexts([]); setSelected(null); setReadiness(null); setWindowData(null); setLoadingGroup(false); setRegistrationRevision(r => r + 1); }}/> }
     {!loading && editionId && contexts.length > 0 && <AdminBatchScheduler
       editionId={editionId} contexts={contexts} onContextSelected={setSelected}
       onScheduled={() => void reload()}/>}
