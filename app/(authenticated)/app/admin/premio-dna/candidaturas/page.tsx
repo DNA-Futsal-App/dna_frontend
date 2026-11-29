@@ -683,12 +683,11 @@ function RegistrationCard({
           <strong className="block text-ivory">
             {registration.representativeName}
           </strong>
-          <a
-            href={`mailto:${registration.representativeEmail}`}
-            className="text-xs text-cyan hover:text-white"
-          >
-            {registration.representativeEmail}
-          </a>
+          {registration.representativeEmail ? (
+            <a href={`mailto:${registration.representativeEmail}`} className="text-xs text-cyan hover:text-white">
+              {registration.representativeEmail}
+            </a>
+          ) : <span className="text-xs text-muted">Sem e-mail de responsável</span>}
           {registration.submittedAt ? (
             <p className="mt-1 text-xs text-muted">
               Enviada em{" "}
