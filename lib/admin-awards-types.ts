@@ -220,7 +220,7 @@ export type AdminAwardRegistration = {
   id: string;
   registrationNumber: number;
   status: "SUBMITTED";
-  representativeUserId: string;
+  representativeUserId: string | null;
   representativeName: string;
   representativeEmail: string;
   athleteName: string;
