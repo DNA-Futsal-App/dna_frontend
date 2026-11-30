@@ -38,15 +38,18 @@ export default function TechnicalJuryApplicationsPage() {
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
   const [allowExpired, setAllowExpired] = useState(false);
+  const [allowRevoked, setAllowRevoked] = useState(false);
   const [results, setResults] = useState<Record<string, { status: string; detail: string }>>({});
   const pending = applications.filter(a => a.status === "PENDING");
 
   async function reconcile(items: Application[], dryRun: boolean) {
     if (!items.length || busy) return;
     const expired = allowExpired;
+    const revoked = allowRevoked;
     if (!dryRun && !window.confirm(
       `Regularizar ${items.length} vínculo(s) pendente(s)? ` +
       (expired ? "Você confirma que conferiu os vínculos com convites expirados? " : "") +
+      (revoked ? "Você confirma que conferiu os vínculos associados a convites revogados? Os links permanecerão revogados. " : "") +
       "Nenhum voto existente será apagado.")) return;
     setBusy(true);
     setError("");
@@ -56,7 +59,7 @@ export default function TechnicalJuryApplicationsPage() {
         try {
           const result = await clientApi<{ status: string; detail: string }>(
             `/api/admin/awards/editions/${a.editionId}/coach-category-applications/${a.id}/reconcile`,
-            { method: "POST", body: JSON.stringify({ dryRun, allowExpired: expired }) },
+            { method: "POST", body: JSON.stringify({ dryRun, allowExpired: expired, allowRevoked: revoked }) },
           );
           setResults(previous => ({ ...previous, [a.id]: result }));
         } catch (e) {
@@ -66,16 +69,31 @@ export default function TechnicalJuryApplicationsPage() {
         }
       }
     } finally {
+      if (!dryRun) {
+        setLoading(true);
+        setApplications([]);
+        setRevision(previous => previous + 1);
+      }
       setBusy(false);
-      if (!dryRun) setRevision(previous => previous + 1);
     }
   }
 
   useEffect(() => {
+    let active = true;
     clientApi<AdminAwardEdition[]>("/api/admin/awards/editions")
-      .then((data) => { setEditions(data); setEditionId(data[0]?.id ?? ""); })
-      .catch((e) => setError(e instanceof Error ? e.message : "Não foi possível carregar as edições."))
-      .finally(() => setLoading(false));
+      .then((data) => {
+        if (!active) return;
+        setEditions(data);
+        setEditionId(data[0]?.id ?? "");
+        // Keep loading until the applications request completes.
+        if (!data.length) setLoading(false);
+      })
+      .catch((e) => {
+        if (!active) return;
+        setError(e instanceof Error ? e.message : "Não foi possível carregar as edições.");
+        setLoading(false);
+      });
+    return () => { active = false; };
   }, []);
 
   // Reset only when the request identity changes, before committing the render.
@@ -110,12 +128,28 @@ export default function TechnicalJuryApplicationsPage() {
     {error ? <p role="alert" className="rounded-xl border border-coral/25 p-4 text-sm text-[#ffb195]">{error}</p> : null}
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="grid gap-2 text-sm font-bold">Edição
-        <select className="field" value={editionId} disabled={busy} onChange={(e) => { setResults({}); setAllowExpired(false); setApplications([]); setEditionId(e.target.value); }}>
+        <select className="field" value={editionId} disabled={busy} onChange={(e) => {
+          if (e.target.value === editionId) return;
+          setLoading(true);
+          setError("");
+          setResults({});
+          setAllowExpired(false);
+          setAllowRevoked(false);
+          setApplications([]);
+          setEditionId(e.target.value);
+        }}>
           {editions.map(e => <option value={e.id} key={e.id}>{e.name}</option>)}
         </select>
       </label>
       <label className="grid gap-2 text-sm font-bold">Situação
-        <select className="field" value={filter} disabled={busy} onChange={(e) => { setApplications([]); setFilter(e.target.value as "ALL" | ReviewStatus); }}>
+        <select className="field" value={filter} disabled={busy || !editionId} onChange={(e) => {
+          const next = e.target.value as "ALL" | ReviewStatus;
+          if (next === filter) return;
+          setLoading(true);
+          setError("");
+          setApplications([]);
+          setFilter(next);
+        }}>
           <option value="ALL">Todos</option>
           <option value="APPROVED">Credenciamento aprovado</option>
           <option value="PENDING">Pendentes antigos</option>
@@ -126,11 +160,16 @@ export default function TechnicalJuryApplicationsPage() {
     </div>
     <section className="grid gap-3 rounded-2xl border border-white/10 bg-panel p-4">
       <h2 className="font-bold">Regularização de pendências antigas</h2>
-      <p className="text-sm text-muted">{pending.length} pendente(s) na lista atual. Simule antes de executar. Contas inativas, revogações e conflitos não serão liberados.</p>
+      <p className="text-sm text-muted">{pending.length} pendente(s) na lista atual. Simule antes de executar. Contas inativas, credenciais ou contextos desativados, credenciamentos revogados e conflitos não serão liberados.</p>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={allowExpired} disabled={busy} onChange={e => { setAllowExpired(e.target.checked); setResults({}); }} />
         Permitir convites expirados após conferência administrativa (não revogados)
       </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={allowRevoked} disabled={busy} onChange={e => { setAllowRevoked(e.target.checked); setResults({}); }} />
+        Regularizar pedidos pendentes de convites revogados após conferir os vínculos (inclusive expirados)
+      </label>
+      {allowRevoked && <p className="text-xs text-amber">Esta opção não reativa o link nem credenciamentos revogados. Confira cada treinador antes de executar.</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn-ghost" disabled={busy || loading || !pending.length} onClick={() => void reconcile(pending, true)}>Simular pendentes</button>
         <button type="button" className="btn-primary" disabled={busy || loading || !pending.some(a => results[a.id]?.status === "READY")} onClick={() => void reconcile(pending.filter(a => results[a.id]?.status === "READY"), false)}>Regularizar aptos</button>
