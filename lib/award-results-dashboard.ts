@@ -60,3 +60,38 @@ export function awardResultsCsv(races: AwardRace[]) {
     return `"${safe.replaceAll('"', '""')}"`;
   }).join(";")).join("\n");
 }
+
+export type AwardTopFiveReport = {
+  context: AdminAwardContextResult;
+  totalVotes: number;
+  players: AdminAwardCategoryResult["candidates"];
+};
+
+/** Aggregate by the stable candidate UUID, never by name or position. */
+export function buildAwardTopFive(contexts: AdminAwardContextResult[]): AwardTopFiveReport[] {
+  return contexts.map((context) => {
+    const playersById = new Map<string, AdminAwardCategoryResult["candidates"][number]>();
+    let totalVotes = 0;
+    for (const category of context.categories) {
+      if (category.targetType !== "ATHLETE") continue;
+      for (const candidate of category.candidates) {
+        if (candidate.votes <= 0) continue;
+        totalVotes += candidate.votes;
+        const previous = playersById.get(candidate.candidateId);
+        playersById.set(candidate.candidateId, {
+          ...candidate,
+          votes: (previous?.votes ?? 0) + candidate.votes,
+        });
+      }
+    }
+    const ordered = [...playersById.values()].sort((a, b) => b.votes - a.votes
+      || a.candidateName.localeCompare(b.candidateName, "pt-BR")
+      || a.candidateId.localeCompare(b.candidateId));
+    let rank = 0;
+    const players = ordered.map((candidate, index) => {
+      if (index === 0 || candidate.votes !== ordered[index - 1].votes) rank = index + 1;
+      return { ...candidate, rank, percentage: totalVotes ? candidate.votes / totalVotes * 100 : 0 };
+    }).filter((candidate) => candidate.rank <= 5);
+    return { context, totalVotes, players };
+  });
+}

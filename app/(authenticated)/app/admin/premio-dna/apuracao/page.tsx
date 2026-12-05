@@ -12,7 +12,7 @@ import { ClientApiError, clientApi, formatDate } from "@/lib/client-api";
 import { useApiData } from "@/lib/use-api-data";
 import { championshipKey, championshipLabel, liveContextKey, startAwardPolling, useAwardLiveCatalog } from "@/lib/award-live-catalog";
 import {
-  awardContextKey, awardResultsCsv, buildAwardRaces, type AwardRace,
+  awardContextKey, awardResultsCsv, buildAwardRaces, buildAwardTopFive, type AwardRace,
 } from "@/lib/award-results-dashboard";
 import type {
   AdminAwardAudit, AdminAwardCandidateResult, AdminAwardEdition, AdminAwardResults,
@@ -133,20 +133,23 @@ function EditionDashboard({ edition }: { edition: AdminAwardEdition }) {
 
   return <>
     {error ? <p role="alert" className="mb-4 rounded-xl border border-coral/30 bg-coral/5 p-4 text-sm text-coral">Falha na atualização: {error} · Exibindo a última contagem recebida.</p> : null}
-    <ResultsDashboard snapshot={snapshot} edition={{ ...edition, status: snapshot.results?.status ?? snapshot.audit.status ?? edition.status }} refresh={refresh} />
+    <ResultsDashboard snapshot={snapshot} edition={{ ...edition, status: snapshot.results?.status ?? snapshot.audit.status ?? edition.status }} refresh={refresh} exportAllowed={!error} />
   </>;
 }
 
-function ResultsDashboard({ snapshot, edition, refresh }: {
+function ResultsDashboard({ snapshot, edition, refresh, exportAllowed = true }: {
   snapshot: Snapshot;
   edition: AdminAwardEdition;
   refresh: () => void;
+  exportAllowed?: boolean;
 }) {
   const { audit, results, updatedAt } = snapshot;
   const [championship, setChampionship] = useState("");
   const [divisionId, setDivisionId] = useState("");
   const [contextId, setContextId] = useState("");
   const [awardCode, setAwardCode] = useState("");
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState("");
   const races = useMemo(() => buildAwardRaces(results?.contexts ?? []), [results]);
   const contexts = results?.contexts ?? [];
   const catalog = useAwardLiveCatalog(edition.season, contexts);
@@ -158,6 +161,8 @@ function ResultsDashboard({ snapshot, edition, refresh }: {
   const divisionIds = [...new Map(championshipContexts.map((context) => [context.divisionId,
     catalog[liveContextKey(context)]?.division ?? `Divisão ${context.divisionId}`])).entries()];
   const availableContexts = championshipContexts.filter((context) => !divisionId || String(context.divisionId) === divisionId);
+  // The award/position filter deliberately does not affect the overall athlete PDF.
+  const pdfContexts = availableContexts.filter((context) => !contextId || awardContextKey(context) === contextId);
   const contextRaces = races.filter((race) => matchesChampionship(race.context) &&
     (!divisionId || String(race.context.divisionId) === divisionId) &&
     (!contextId || awardContextKey(race.context) === contextId),
@@ -199,6 +204,32 @@ function ResultsDashboard({ snapshot, edition, refresh }: {
     anchor.download = `${edition.slug || "premio-dna"}-apuracao.csv`;
     anchor.click();
     URL.revokeObjectURL(url);
+  }
+
+  async function exportTopFivePdf() {
+    if (!validResults || !exportAllowed || pdfBusy || !pdfContexts.length) return;
+    setPdfBusy(true);
+    setPdfError("");
+    try {
+      const reports = buildAwardTopFive(pdfContexts);
+      const { createAwardTopFivePdf } = await import("@/lib/award-top-five-pdf");
+      const blob = createAwardTopFivePdf(reports, {
+        editionName: edition.name, final: edition.status === "CLOSED", updatedAt, contextLabel,
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${edition.slug || "premio-dna"}-top5-${pdfContexts.length === 1 ? awardContextKey(pdfContexts[0]).replaceAll(":", "-") : "consolidado"}.pdf`;
+      document.body.appendChild(anchor);
+      try { anchor.click(); } finally {
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      }
+    } catch (err) {
+      setPdfError(err instanceof Error ? err.message : "Não foi possível gerar o PDF.");
+    } finally {
+      setPdfBusy(false);
+    }
   }
 
   return (
@@ -285,10 +316,19 @@ function ResultsDashboard({ snapshot, edition, refresh }: {
                   <h2 className="text-xl font-black">Quem está na frente</h2>
                   <p className="mt-1 text-xs text-muted" role="status">{number(visibleRaces.length)} disputas · {number(visibleVotes)} votos no recorte</p>
                 </div>
-                <button type="button" className="btn-ghost text-xs" onClick={exportCsv} disabled={!visibleRaces.length}>
-                  <Download className="size-4" /> Exportar recorte
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="btn-ghost text-xs" onClick={exportCsv} disabled={!visibleRaces.length}>
+                    <Download className="size-4" /> Exportar recorte
+                  </button>
+                  <button type="button" className="btn-primary text-xs" onClick={() => void exportTopFivePdf()} disabled={!exportAllowed || pdfBusy || !pdfContexts.length}>
+                    {pdfBusy ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}
+                    {pdfBusy ? "Gerando PDF…" : "Baixar PDF Top 5 geral"}
+                  </button>
+                </div>
               </div>
+              <p className="mb-3 text-xs text-muted">PDF: {pdfContexts.length} contexto(s), todas as posições de atleta; o filtro Prêmio não se aplica.</p>
+              {!exportAllowed ? <p className="mb-3 text-xs text-coral">Atualize a apuração antes de baixar o PDF.</p> : null}
+              {pdfError ? <p role="alert" className="mb-3 text-xs text-coral">{pdfError}</p> : null}
               <div className="grid items-start gap-4 md:grid-cols-2">
                 {visibleRaces.map((race) => <RaceCard key={race.key} race={race} label={contextLabel(race.context)} />)}
               </div>
