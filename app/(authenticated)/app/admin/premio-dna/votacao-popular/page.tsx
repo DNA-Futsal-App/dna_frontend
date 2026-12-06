@@ -13,6 +13,7 @@ import type { ContextWindow, VotingContext, VotingReadiness } from "@/lib/popula
 import { AdminBatchScheduler } from "@/components/popular-voting/admin-batch-scheduler";
 import { AdminPopularResults } from "@/components/popular-voting/admin-popular-results";
 import { AdminManualRegistration } from "@/components/popular-voting/admin-manual-registration";
+import { AdminRegistrationEditor } from "@/components/popular-voting/admin-registration-editor";
 
 
 const reason: Record<string, string> = {
@@ -45,6 +46,8 @@ export default function AdminPopularVotingPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [registrationRevision, setRegistrationRevision] = useState(0);
+  const [controlRevision, setControlRevision] = useState(0);
+  const [resumeEnd, setResumeEnd] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -124,6 +127,35 @@ export default function AdminPopularVotingPage() {
       try { await reload(); } catch { /* preservar o erro original */ }
     } finally { setBusy(false); }
   }
+  async function changePause(action: "pause" | "resume", mode?: "KEEP" | "EXTEND") {
+    if (!selected || busy || !windowData) return;
+    const context = { eventId: selected.eventId, divisionId: selected.divisionId,
+      categoryId: selected.categoryId, gender: selected.gender, contestCategory: selected.contestCategory };
+    let newClosesAt: string | null = null;
+    if (mode === "EXTEND") {
+      const date = new Date(resumeEnd);
+      if (!Number.isFinite(date.getTime()) || date.getTime() <= Date.now() ||
+          date.getTime() <= new Date(windowData.closesAt ?? "").getTime()) {
+        setError("Escolha uma data futura e posterior ao encerramento original."); return;
+      }
+      newClosesAt = date.toISOString();
+    }
+    const text = action === "pause" ? "Pausar e retirar esta disputa do ar? Os votos existentes serão preservados." :
+      mode === "KEEP" && Date.now() >= new Date(windowData.closesAt ?? "").getTime() ?
+        "O prazo original expirou. Manter a data encerrará a disputa. Confirma?" :
+        mode === "KEEP" ? "Retomar mantendo o encerramento original?" : "Retomar com a nova data de encerramento?";
+    if (!window.confirm(text)) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await clientApi<ContextWindow>(`/api/admin/awards/editions/${editionId}/popular-voting/${action}`, {
+        method: "POST", body: JSON.stringify(action === "pause" ? context : { context, mode, newClosesAt }),
+      });
+      setWindowData(result); setControlRevision(r => r + 1); setResumeEnd("");
+      setNotice(result.status === "PAUSED" ? "Votação pausada e retirada do ar." :
+        result.status === "CLOSED" ? "Prazo original expirado. Votação encerrada." : "Votação retomada.");
+    } catch (err) { setError(err instanceof Error ? err.message : "Não foi possível alterar a votação."); }
+    finally { setBusy(false); }
+  }
   async function close() {
     if (!selected || !window.confirm("Encerrar definitivamente a votação desta categoria?")) return;
     setBusy(true); setError(""); setNotice("");
@@ -135,6 +167,7 @@ export default function AdminPopularVotingPage() {
         }),
       });
       await reload();
+      setControlRevision(r => r + 1);
       setNotice("Votação encerrada somente neste grupo.");
     } catch (err) { setError(err instanceof Error ? err.message : "Não foi possível encerrar."); }
     finally { setBusy(false); }
@@ -155,8 +188,12 @@ export default function AdminPopularVotingPage() {
     </label>}
     {!loading && editionId && <AdminManualRegistration key={editionId} editionId={editionId}
       onRegistered={() => { setContexts([]); setSelected(null); setReadiness(null); setWindowData(null); setLoadingGroup(false); setRegistrationRevision(r => r + 1); }}/> }
+    {!loading && editionId && <AdminRegistrationEditor key={`${editionId}|${registrationRevision}`}
+      editionId={editionId} revision={controlRevision} onEdited={() => {
+        setControlRevision(r => r + 1); void reload().catch(err => setError(err instanceof Error ? err.message : "Atualize o painel."));
+      }}/>}
     {!loading && editionId && contexts.length > 0 && <AdminBatchScheduler
-      editionId={editionId} contexts={contexts} onContextSelected={setSelected}
+      editionId={editionId} contexts={contexts} onContextSelected={setSelected} refreshKey={controlRevision}
       onScheduled={() => void reload()}/>}
     <h2 id="controle-individual" className="mt-6 text-lg font-black">Controle individual por modalidade</h2>
     {!selected && <p className="text-sm text-muted">Selecione uma modalidade e um gênero específicos no agendamento acima para consultar seus detalhes.</p>}
@@ -196,12 +233,21 @@ export default function AdminPopularVotingPage() {
           <p className="text-xs text-muted">O backend verifica as notas, a decisão de desempate e os finalistas antes de programar esta disputa.</p>
         </> : <>
           <p className="text-sm text-muted">Abertura: {votingDate(windowData.opensAt)} • Encerramento: {votingDate(windowData.closesAt)} (Brasília)</p>
-          {windowData.status === "OPEN" && <button className="btn-ghost" type="button" disabled={busy} onClick={() => void close()}>Encerrar somente esta votação</button>}
-          <Link target="_blank" href={votingContextUrl(editionId, selected)} className="btn-ghost inline-flex">Abrir página pública exclusiva</Link>
+          {windowData.status === "OPEN" && <button className="btn-ghost" type="button" disabled={busy} onClick={() => void changePause("pause")}>Pausar votação</button>}
+          {windowData.status === "PAUSED" && <div className="space-y-3 rounded-2xl border border-amber/40 p-4">
+            <p className="text-sm font-bold text-amber">Votação pausada — indisponível ao público.</p>
+            <button className="btn-ghost" type="button" disabled={busy} onClick={() => void changePause("resume", "KEEP")}>Retomar mantendo prazo original</button>
+            <label className="grid gap-2 text-sm font-bold">Novo encerramento (horário local)
+              <input className="field" type="datetime-local" value={resumeEnd} disabled={busy} onChange={e => setResumeEnd(e.target.value)}/>
+            </label>
+            <button className="btn-primary" type="button" disabled={busy || !resumeEnd} onClick={() => void changePause("resume", "EXTEND")}>Retomar e estender prazo</button>
+          </div>}
+          {(windowData.status === "OPEN" || windowData.status === "PAUSED") && <button className="btn-ghost" type="button" disabled={busy} onClick={() => void close()}>Encerrar somente esta votação</button>}
+          {windowData.status !== "PAUSED" && <Link target="_blank" href={votingContextUrl(editionId, selected)} className="btn-ghost inline-flex">Abrir página pública exclusiva</Link>}
         </>}
       </section>
-      {windowData.status === "CLOSED" && <AdminPopularResults
-        key={`${editionId}|${votingContextKey(selected)}`} editionId={editionId} context={selected}/>}
+      {(windowData.status === "CLOSED" || windowData.status === "PAUSED" || windowData.status === "OPEN") && <AdminPopularResults
+        key={`${editionId}|${votingContextKey(selected)}|${controlRevision}`} editionId={editionId} context={selected}/>}
     </>}
   </div>;
 }
