@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { ClientApiError, clientApi, formatDate } from "@/lib/client-api";
+import { AdminPopularPauseControls } from "./admin-popular-pause-controls";
 import { championshipKey, championshipLabel, startAwardPolling, useAwardLiveCatalog } from "@/lib/award-live-catalog";
 import {
   votingContextKey,
@@ -76,6 +77,7 @@ export function AdminPopularAuditDashboard({ editionId, season }: Props) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [resultsError, setResultsError] = useState<{ key: string; message: string } | null>(null);
   const [revision, setRevision] = useState(0);
+  const [controlRevision, setControlRevision] = useState(0);
 
   // Atualiza os estados das disputas, inclusive a passagem de OPEN para CLOSED.
   useEffect(() => {
@@ -116,7 +118,7 @@ export function AdminPopularAuditDashboard({ editionId, season }: Props) {
       controller.abort();
       stop();
     };
-  }, [editionId]);
+  }, [editionId, controlRevision]);
 
   const orderedContexts = useMemo(() => [...contexts].sort((a, b) =>
     contextRank[a.status] - contextRank[b.status]
@@ -344,7 +346,8 @@ export function AdminPopularAuditDashboard({ editionId, season }: Props) {
                     const key = votingContextKey(row);
                     const active = key === currentKey;
                     return (
-                      <button key={key} type="button" aria-pressed={active}
+                      <article key={key} className="grid gap-2">
+                      <button type="button" aria-pressed={active}
                         className={`rounded-xl border p-3 text-left transition ${active
                           ? "border-cyan/50 bg-cyan/10" : "border-white/10 hover:border-cyan/30"}`}
                         onClick={() => setSelectedKey(key)}>
@@ -358,6 +361,15 @@ export function AdminPopularAuditDashboard({ editionId, season }: Props) {
                           {votingStatusLabel(row.status)}
                         </span>
                       </button>
+                      <AdminPopularPauseControls editionId={editionId} status={row.status} closesAt={row.closesAt}
+                        context={{eventId:row.eventId, divisionId:row.divisionId, categoryId:row.categoryId, gender:row.gender, contestCategory:row.contestCategory}}
+                        onChanged={value => {
+                          setContexts(previous => previous.map(item => votingContextKey(item) === key
+                            ? {...item, status:value.status, opensAt:value.opensAt, closesAt:value.closesAt} : item));
+                          setSelectedKey(key); setStatusFilter(""); setSnapshot(null);
+                          setControlRevision(v => v + 1); setRevision(v => v + 1);
+                        }}/>
+                      </article>
                     );
                   })}
                 </div>

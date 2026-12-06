@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { clientApi } from "@/lib/client-api";
 import { votingStatusLabel, type VotingStatus } from "@/lib/popular-voting-types";
+import { AdminRegistrationMediaEditor } from "./admin-registration-media-editor";
 
 type Row = { id: string; registrationNumber: number; athleteName: string; athleteInstagram: string;
   teamId: string; teamName: string; divisionName: string; categoryName: string; version: number;
@@ -99,6 +100,8 @@ export function AdminRegistrationEditor({ editionId, revision, onEdited }: {
           <div className="flex flex-wrap gap-2"><button className="btn-primary" type="submit" disabled={busy || !confirmed || !reason.trim() || !teams.some(t => t.id === teamId)}>Salvar e zerar votos</button>
             <button className="btn-ghost" type="button" disabled={busy} onClick={() => setEditing(null)}>Cancelar</button></div>
         </form>}
+        <AdminRegistrationMediaEditor editionId={editionId} registrationId={row.id} revision={revision}
+          onChanged={() => { setRefresh(v => v + 1); onEdited(); }}/>
       </article>)}
       {listing && <div className="flex items-center gap-3"><button className="btn-ghost" disabled={busy || page === 0} onClick={() => {setPage(v => v - 1);setEditing(null);}}>Anterior</button>
         <span className="text-xs text-muted">Página {page + 1} de {Math.max(1,listing.totalPages)}</span>

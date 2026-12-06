@@ -14,6 +14,7 @@ import { AdminBatchScheduler } from "@/components/popular-voting/admin-batch-sch
 import { AdminPopularResults } from "@/components/popular-voting/admin-popular-results";
 import { AdminManualRegistration } from "@/components/popular-voting/admin-manual-registration";
 import { AdminRegistrationEditor } from "@/components/popular-voting/admin-registration-editor";
+import { AdminPopularVotingManagement } from "@/components/popular-voting/admin-popular-voting-management";
 
 
 const reason: Record<string, string> = {
@@ -186,6 +187,14 @@ export default function AdminPopularVotingPage() {
         {editions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select>
     </label>}
+    {!loading && editionId && <AdminPopularVotingManagement key={editionId} editionId={editionId}
+      season={editions.find(item => item.id === editionId)?.season ?? 0} revision={controlRevision}
+      onChanged={result => {
+        setControlRevision(r => r + 1);
+        if (selected && votingParams(selected) === votingParams(result.context)) setWindowData(result);
+        setNotice(result.status === "PAUSED" ? "Votação pausada e retirada do ar." :
+          result.status === "CLOSED" ? "Prazo original expirado. Votação encerrada." : "Votação retomada.");
+      }}/>}
     {!loading && editionId && <AdminManualRegistration key={editionId} editionId={editionId}
       onRegistered={() => { setContexts([]); setSelected(null); setReadiness(null); setWindowData(null); setLoadingGroup(false); setRegistrationRevision(r => r + 1); }}/> }
     {!loading && editionId && <AdminRegistrationEditor key={`${editionId}|${registrationRevision}`}
@@ -194,7 +203,7 @@ export default function AdminPopularVotingPage() {
       }}/>}
     {!loading && editionId && contexts.length > 0 && <AdminBatchScheduler
       editionId={editionId} contexts={contexts} onContextSelected={setSelected} refreshKey={controlRevision}
-      onScheduled={() => void reload()}/>}
+      onScheduled={() => { setControlRevision(r => r + 1); void reload(); }}/>}
     <h2 id="controle-individual" className="mt-6 text-lg font-black">Controle individual por modalidade</h2>
     {!selected && <p className="text-sm text-muted">Selecione uma modalidade e um gênero específicos no agendamento acima para consultar seus detalhes.</p>}
     {loadingGroup && <LoaderCircle className="size-7 animate-spin text-cyan"/>}
