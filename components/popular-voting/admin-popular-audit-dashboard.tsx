@@ -44,6 +44,7 @@ const contextRank: Record<VotingStatus, number> = {
   CLOSED: 1,
   SCHEDULED: 2,
   NOT_SCHEDULED: 3,
+  PAUSED: 4,
 };
 
 function categoryKey(item: VotingContext): string {
