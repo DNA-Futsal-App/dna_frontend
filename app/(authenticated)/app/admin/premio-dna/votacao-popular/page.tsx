@@ -29,7 +29,6 @@ import type {
 import { AdminBatchScheduler } from "@/components/popular-voting/admin-batch-scheduler";
 import { AdminPopularResults } from "@/components/popular-voting/admin-popular-results";
 import { AdminManualRegistration } from "@/components/popular-voting/admin-manual-registration";
-import { AdminPopularVotingManagement } from "@/components/popular-voting/admin-popular-voting-management";
 
 const reason: Record<string, string> = {
   INSCRICOES_ABERTAS: "As inscrições desta edição ainda estão abertas.",
@@ -294,7 +293,8 @@ export default function AdminPopularVotingPage() {
           liberado após todos os administradores ativos avaliarem todos os
           vídeos aprovados daquela disputa.
         </p>
-      </header>
+        <Link href="/app/admin/premio-dna/apuracao" className="btn-ghost mt-4 inline-flex">Pausar ou retomar na apuração (aba Votação popular)</Link>
+    </header>
       {error && (
         <p
           role="alert"
@@ -327,29 +327,6 @@ export default function AdminPopularVotingPage() {
             ))}
           </select>
         </label>
-      )}
-      {!loading && editionId && (
-        <AdminPopularVotingManagement
-          key={editionId}
-          editionId={editionId}
-          season={editions.find((item) => item.id === editionId)?.season ?? 0}
-          revision={controlRevision}
-          onChanged={(result) => {
-            setControlRevision((r) => r + 1);
-            if (
-              selected &&
-              votingParams(selected) === votingParams(result.context)
-            )
-              setWindowData(result);
-            setNotice(
-              String(result.status) === "PAUSED"
-                ? "Votação pausada e retirada do ar."
-                : result.status === "CLOSED"
-                  ? "Prazo original expirado. Votação encerrada."
-                  : "Votação retomada.",
-            );
-          }}
-        />
       )}
       {!loading && editionId && (
         <AdminManualRegistration
