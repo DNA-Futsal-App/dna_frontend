@@ -47,8 +47,7 @@ function keyFor(item: VotingContext) {
   return `${item.eventId}|${item.divisionId}|${item.categoryId}`;
 }
 
-export function AdminBatchScheduler({ editionId, contexts, onScheduled, onContextSelected, refreshKey }: {
-  refreshKey?: number;
+export function AdminBatchScheduler({ editionId, contexts, onScheduled, onContextSelected }: {
   editionId: string;
   contexts: VotingContext[];
   onScheduled?: () => void;
@@ -113,7 +112,7 @@ export function AdminBatchScheduler({ editionId, contexts, onScheduled, onContex
       .catch((err: unknown) => { if (active) setError(err instanceof Error ? err.message : "Falha ao conferir avaliações."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [editionId, params, refreshKey]);
+  }, [editionId, params]);
 
   async function refresh() {
     if (!params) return;

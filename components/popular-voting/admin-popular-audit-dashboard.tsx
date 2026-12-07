@@ -41,10 +41,9 @@ type CategoryOption = {
 const number = (value: number) => value.toLocaleString("pt-BR");
 const contextRank: Record<VotingStatus, number> = {
   OPEN: 0,
-  PAUSED: 1,
-  CLOSED: 2,
-  SCHEDULED: 3,
-  NOT_SCHEDULED: 4,
+  CLOSED: 1,
+  SCHEDULED: 2,
+  NOT_SCHEDULED: 3,
 };
 
 function categoryKey(item: VotingContext): string {
@@ -159,7 +158,7 @@ export function AdminPopularAuditDashboard({ editionId, season }: Props) {
     ?? visibleContexts[0] ?? null;
   const currentKey = selected ? votingContextKey(selected) : "";
 
-  const canReadResults = selected?.status === "OPEN" || selected?.status === "CLOSED" || selected?.status === "PAUSED";
+  const canReadResults = selected?.status === "OPEN" || selected?.status === "CLOSED";
   // The existing admin API exposes partial results for OPEN and final counts for CLOSED.
   useEffect(() => {
     if (!selected || !canReadResults) return;
@@ -326,7 +325,6 @@ export function AdminPopularAuditDashboard({ editionId, season }: Props) {
                 }}>
                   <option value="">Todas</option>
                   <option value="OPEN">Em andamento</option>
-                  <option value="PAUSED">Pausadas</option>
                   <option value="CLOSED">Encerradas</option>
                   <option value="SCHEDULED">Agendadas</option>
                 </select>

@@ -37,7 +37,7 @@ export function AdminPopularResults({ editionId, context }: Props) {
     <p className="text-xs text-muted">Esta apuração não é enviada ao público. A contagem não representa homologação oficial do resultado.</p>
     {loading ? <p role="status" className="flex items-center gap-2 text-sm text-muted"><LoaderCircle className="size-4 animate-spin"/> Carregando votos...</p> :
       error ? <p role="alert" className="text-sm text-coral">{error}</p> :
-      board && ["OPEN", "PAUSED", "CLOSED"].includes(board.status) && board.totalVotes !== null ? <>
+      board?.status === "CLOSED" && board.totalVotes !== null ? <>
         <p className="text-sm font-bold">Total de votos válidos nesta disputa: {board.totalVotes.toLocaleString("pt-BR")}</p>
         <ol className="grid gap-3 md:grid-cols-2">
           {[...board.finalists].sort((a, b) => (b.votes ?? 0) - (a.votes ?? 0)).map((item) =>

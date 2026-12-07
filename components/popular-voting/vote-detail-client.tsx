@@ -46,6 +46,7 @@ export function VoteDetailClient(props: Props) {
 
   // Atualizar automaticamente uma disputa que estava agendada quando a página foi aberta.
   useEffect(() => {
+    if (!context || context.status !== "SCHEDULED") return;
     let active = true;
     const interval = window.setInterval(() => {
       void popularVotingRequest<VotingContext[]>(`editions/${editionId}/contexts`).then((items) => {
@@ -53,24 +54,17 @@ export function VoteDetailClient(props: Props) {
         const updated = items.find((item) => item.eventId === eventId && item.divisionId === divisionId
           && item.categoryId === categoryId && item.gender === gender
           && item.contestCategory === contestCategory);
-        if (updated && updated.status !== "PAUSED") {
-          setContext(previous => previous && previous.status === updated.status && previous.closesAt === updated.closesAt && previous.windowVersion === updated.windowVersion ? previous : updated);
-          setError(previous => previous === "Esta votação está temporariamente indisponível." ? "" : previous);
-        } else {
-          setContext(null); setBoard(null); setMine(null); setMedia({}); setNotice(""); setConfirmedVoteAthlete(null);
-          setError("Esta votação está temporariamente indisponível.");
-        }
+        if (updated) setContext(updated);
       }).catch(() => { /* tentar novamente na próxima atualização */ });
     }, 60_000);
     return () => { active = false; window.clearInterval(interval); };
-  }, [editionId, eventId, divisionId, categoryId, gender, contestCategory]);
+  }, [editionId, eventId, divisionId, categoryId, gender, contestCategory, context]);
 
   const key = context ? votingContextKey(context) : "";
   useEffect(() => {
-    if (!context || context.status === "SCHEDULED" || context.status === "PAUSED") return;
+    if (!context || context.status === "SCHEDULED") return;
     let active = true;
     const params = votingParams(context);
-    const refresh = () => {
     void Promise.all([
       popularVotingRequest<VotingBoard>(`editions/${editionId}/board?${params}`),
       popularVotingRequest<MyVote>(`editions/${editionId}/my-vote?${params}`)
@@ -84,15 +78,12 @@ export function VoteDetailClient(props: Props) {
       setMine(vote?.entryId ?? null);
       setLoggedIn(vote !== null);
     }).catch((err: unknown) => {
-      if (active) { setBoard(null); setMedia({}); setError(err instanceof Error ? err.message : "Não foi possível carregar os vídeos."); }
+      if (active) setError(err instanceof Error ? err.message : "Não foi possível carregar os vídeos.");
     });
-    };
-    refresh();
-    window.addEventListener("focus", refresh);
-    return () => { active = false; window.removeEventListener("focus", refresh); };
+    return () => { active = false; };
     // Contexto identificado de forma estável por cinco dimensões.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editionId, key, context?.status, context?.windowVersion]);
+  }, [editionId, key, context?.status]);
 
   async function openVideo(item: VotingFinalist) {
     setBusy(item.entryId);
@@ -106,14 +97,14 @@ export function VoteDetailClient(props: Props) {
   }
 
   async function castVote(item: VotingFinalist) {
-    if (!context || mine || !loggedIn || busy !== null || board?.status !== "OPEN" || board.windowVersion !== context.windowVersion) return;
+    if (!context || mine || !loggedIn || busy !== null || board?.status !== "OPEN") return;
     if (!window.confirm(`Confirmar voto em ${item.athleteName}? O voto é definitivo.`)) return;
     setBusy(item.entryId);
     setError("");
     try {
       await popularVotingRequest<MyVote>(`editions/${editionId}/vote`, {
         method: "POST", body: JSON.stringify({
-          context: { eventId, divisionId, categoryId, gender, contestCategory }, entryId: item.entryId, windowVersion: board.windowVersion,
+          context: { eventId, divisionId, categoryId, gender, contestCategory }, entryId: item.entryId,
         }),
       });
       setMine(item.entryId);
@@ -149,7 +140,7 @@ export function VoteDetailClient(props: Props) {
         {context.status === "SCHEDULED" ? <section className="surface rounded-2xl p-8">
           <h2 className="text-xl font-black">Esta votação ainda não começou</h2>
           <p className="mt-3 text-muted">Os vídeos serão liberados na data programada. Volte depois da abertura.</p>
-        </section> : !board || board.windowVersion !== context.windowVersion ? <LoaderCircle className="size-8 animate-spin text-cyan"/> : <>
+        </section> : !board ? <LoaderCircle className="size-8 animate-spin text-cyan"/> : <>
           {mine && <p className="flex items-center gap-2 rounded-xl border border-cyan/20 p-4 text-sm text-cyan"><CheckCircle2 className="size-5"/> Você já votou nesta categoria.</p>}
           {!loggedIn && board.status === "OPEN" && (
             <section aria-label="Login necessário para votar" className="relative overflow-hidden rounded-3xl border border-amber/40 bg-linear-to-br from-amber/15 via-panel to-night p-6 shadow-[0_20px_50px_rgba(0,0,0,.22)] sm:p-8">
@@ -195,7 +186,7 @@ export function VoteDetailClient(props: Props) {
                   <span className="text-sm text-coral">Vídeo indisponível</span>}
               </div>
               {board.status === "CLOSED" ? <p className="mt-5 text-sm font-semibold text-muted">Votação encerrada</p> :
-                <button type="button" className="btn-primary mt-5 w-full" disabled={busy !== null || Boolean(mine) || !loggedIn || board.status !== "OPEN" || board.windowVersion !== context.windowVersion}
+                <button type="button" className="btn-primary mt-5 w-full" disabled={busy !== null || Boolean(mine) || !loggedIn || board.status !== "OPEN"}
                   onClick={() => void castVote(item)}>{mine === item.entryId ? "Seu voto" : mine ? "Voto registrado" : !loggedIn ? "Faça login para votar" : "Votar neste vídeo"}</button>}
             </article>;
           })}</div>
