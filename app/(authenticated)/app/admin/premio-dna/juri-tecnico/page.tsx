@@ -232,6 +232,9 @@ export default function TechnicalJuryAdminPage() {
       >
         Gerenciar convites por categoria
       </Link>
+      <Link className="btn-ghost w-fit" href="/app/admin/premio-dna/apuracao">
+        Apuração e PDFs Top 5
+      </Link>
       <label className="grid max-w-sm gap-1.5 text-sm font-bold">
         Edição
         <select

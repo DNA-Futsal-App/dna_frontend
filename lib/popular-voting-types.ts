@@ -1,6 +1,6 @@
 export type Gender = "MALE" | "FEMALE";
 export type ContestCategory = "BEAUTIFUL_GOAL" | "BEST_DRIBBLE" | "FREE_KICK_GOAL" | "BEST_SAVE";
-export type VotingStatus = "NOT_SCHEDULED" | "SCHEDULED" | "OPEN" | "CLOSED";
+export type VotingStatus = "NOT_SCHEDULED" | "SCHEDULED" | "OPEN" | "CLOSED" | "PAUSED";
 
 export type VotingEdition = {
   editionId: string;
@@ -82,7 +82,7 @@ export function votingContextUrl(editionId: string, context: VotingReadiness["co
 }
 export function votingStatusLabel(status: VotingStatus): string {
   return ({ NOT_SCHEDULED: "Não programada", SCHEDULED: "Em breve",
-    OPEN: "Votação aberta", CLOSED: "Encerrada" })[status];
+    OPEN: "Votação aberta", CLOSED: "Encerrada" , PAUSED: "Pausada" })[status];
 }
 export function votingDate(value: string | null): string {
   return value ? new Date(value).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo",

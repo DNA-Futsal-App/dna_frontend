@@ -273,7 +273,7 @@ export function AdminManualRegistration({ editionId, onRegistered }: { editionId
       } else {
         const result = await clientApi<Result>(root, { method: "POST", body: JSON.stringify(registration) });
         registered = true;
-        setNotice(`Inscrição #${result.registrationNumber} cadastrada. O vídeo está aprovado e aguarda as notas do júri.`);
+        setNotice(`Inscrição #${result.registrationNumber} cadastrada. O vídeo está aprovado. Em disputas pausadas, a lista de finalistas permanece inalterada.`);
       }
       setName(""); setInstagram(""); resetMedia();
     } catch (err) {
@@ -295,7 +295,7 @@ export function AdminManualRegistration({ editionId, onRegistered }: { editionId
       <div className="space-y-2">
         <p className="flex items-center gap-2 text-xs font-semibold tracking-wide text-[#22d3ee]"><ShieldCheck className="size-5" aria-hidden="true"/> DNA FUTSAL • ADMINISTRAÇÃO</p>
         <h2 className="text-2xl font-bold text-white">Cadastrar atleta</h2>
-        <p className="max-w-xl text-sm text-[#94a3b8]">Cadastre atletas nas modalidades ainda não homologadas ou programadas, mesmo com as inscrições públicas encerradas.</p>
+        <p className="max-w-xl text-sm text-[#94a3b8]">Cadastre atletas nas modalidades ainda não homologadas ou programadas, ou com votação pausada, mesmo com as inscrições públicas encerradas. O cadastro não altera automaticamente os finalistas já homologados.</p>
       </div>
       <button className="inline-flex items-center gap-2 rounded-lg border border-[#334155] px-3 py-2 text-sm font-medium text-[#cbd5e1] hover:bg-[#1c2636]" type="button" aria-expanded={expanded} disabled={busy || checkingUpload} onClick={() => setExpanded(v => !v)}>
         {expanded ? <ChevronUp className="size-4"/> : <ChevronDown className="size-4"/>}{expanded ? "Recolher" : "Novo cadastro"}
