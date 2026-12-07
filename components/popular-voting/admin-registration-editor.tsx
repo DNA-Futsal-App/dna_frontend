@@ -40,6 +40,7 @@ export function AdminRegistrationEditor({
   const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
+  const [pausedOnly, setPausedOnly] = useState(false);
   const [page, setPage] = useState(0);
   const [listing, setListing] = useState<Listing | null>(null);
   const [refresh, setRefresh] = useState(0);
@@ -57,8 +58,12 @@ export function AdminRegistrationEditor({
   useEffect(() => {
     if (!expanded) return;
     let active = true;
-    const params = new URLSearchParams({ q: search, page: String(page) });
-    clientApi<Listing>(`${root}?${params}`)
+    const params = new URLSearchParams({
+      q: search,
+      page: String(page),
+      pausedOnly: String(pausedOnly),
+    });
+    clientApi<Listing>(`${root}?${params}`, { cache: "no-store" })
       .then((value) => {
         if (active) setListing(value);
       })
@@ -68,7 +73,7 @@ export function AdminRegistrationEditor({
     return () => {
       active = false;
     };
-  }, [root, expanded, search, page, refresh, revision]);
+  }, [root, expanded, search, page, refresh, revision, pausedOnly]);
 
   async function start(row: Row) {
     if (busy || !row.editable) return;
@@ -157,6 +162,8 @@ export function AdminRegistrationEditor({
               setPage(0);
               setSearch(query.trim());
               setEditing(null);
+              setListing(null);
+              setError("");
               setRefresh((v) => v + 1);
             }}
           >
@@ -172,9 +179,33 @@ export function AdminRegistrationEditor({
             <button className="btn-ghost" type="submit" disabled={busy}>
               Buscar
             </button>
+            <label className="flex w-full items-center gap-2 py-1 text-sm">
+              <input
+                type="checkbox"
+                className="size-4 shrink-0 accent-[#22d3ee]"
+                checked={pausedOnly}
+                disabled={busy}
+                onChange={(e) => {
+                  setPausedOnly(e.target.checked);
+                  setPage(0);
+                  setSearch(query.trim());
+                  setEditing(null);
+                  setListing(null);
+                  setError("");
+                }}
+              />
+              Somente inscrições de votações pausadas
+            </label>
           </form>
+          {!listing && !error && (
+            <p role="status" className="text-sm text-muted">Consultando inscrições…</p>
+          )}
           {listing?.items.length === 0 && (
-            <p className="text-sm text-muted">Nenhuma inscrição encontrada.</p>
+            <p className="text-sm text-muted">
+              {pausedOnly
+                ? "Nenhuma inscrição de votação pausada encontrada."
+                : "Nenhuma inscrição encontrada."}
+            </p>
           )}
           {listing?.items.map((row) => (
             <article
