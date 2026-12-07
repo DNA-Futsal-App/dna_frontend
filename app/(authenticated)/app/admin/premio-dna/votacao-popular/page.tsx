@@ -29,6 +29,7 @@ import type {
 import { AdminBatchScheduler } from "@/components/popular-voting/admin-batch-scheduler";
 import { AdminPopularResults } from "@/components/popular-voting/admin-popular-results";
 import { AdminManualRegistration } from "@/components/popular-voting/admin-manual-registration";
+import { AdminRegistrationEditor } from "@/components/popular-voting/admin-registration-editor";
 
 const reason: Record<string, string> = {
   INSCRICOES_ABERTAS: "As inscrições desta edição ainda estão abertas.",
@@ -339,6 +340,19 @@ export default function AdminPopularVotingPage() {
             setWindowData(null);
             setLoadingGroup(false);
             setRegistrationRevision((r) => r + 1);
+          }}
+        />
+      )}
+      {!loading && editionId && (
+        <AdminRegistrationEditor
+          key={`${editionId}|${registrationRevision}`}
+          editionId={editionId}
+          revision={controlRevision}
+          onEdited={() => {
+            setControlRevision((r) => r + 1);
+            void reload().catch((err: unknown) => setError(
+              err instanceof Error ? err.message : "Atualize o painel.",
+            ));
           }}
         />
       )}

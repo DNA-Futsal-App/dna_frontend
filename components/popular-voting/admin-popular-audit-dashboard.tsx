@@ -340,7 +340,7 @@ export function AdminPopularAuditDashboard({ editionId, season }: Props) {
             <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
               <section className="surface min-w-0 space-y-3 rounded-3xl p-4" aria-label="Selecionar disputa">
                 <h3 className="px-1 text-sm font-black">Disputas da edição</h3>
-                <div className="grid max-h-[38rem] gap-2 overflow-y-auto pr-1">
+                <div className="grid max-h-152 gap-2 overflow-y-auto pr-1">
                   {visibleContexts.map((row) => {
                     const key = votingContextKey(row);
                     const active = key === currentKey;
