@@ -163,7 +163,7 @@ export function VoteDetailClient(props: Props) {
             Votação encerrada. Os resultados serão divulgados no dia da premição.
           </p>}
           <h2 className="display-title pt-3 text-2xl">Os {board.finalists.length} finalistas</h2>
-          <div className={`grid gap-5 ${board.finalists.length === 4 ? "md:grid-cols-2 xl:grid-cols-4" : "lg:grid-cols-3"}`}>{board.finalists.map((item) => {
+          <div className={`grid gap-5 ${board.finalists.length === 4 ? "md:grid-cols-2 xl:grid-cols-4" : board.finalists.length === 2 ? "md:grid-cols-2" : "lg:grid-cols-3"}`}>{board.finalists.map((item) => {
             const external = item.externalUrl && /^https?:\/\//i.test(item.externalUrl) ? item.externalUrl : null;
             const isChosen = mine === item.entryId;
             const isOther = mine !== null && !isChosen;
