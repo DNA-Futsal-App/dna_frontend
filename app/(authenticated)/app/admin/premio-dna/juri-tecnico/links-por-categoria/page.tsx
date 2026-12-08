@@ -40,6 +40,7 @@ export default function CoachCategoryLinksPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [goldPrepared, setGoldPrepared] = useState(false);
+  const [copiado, setCopiado] = useState(false);
   const edition = editions.find((value) => value.id === editionId);
   const competitionLabel = useCoachCompetitionLabels(links.map((link) => ({
     season: editions.find((item) => item.id === link.editionId)?.season ?? 0,
@@ -116,6 +117,16 @@ export default function CoachCategoryLinksPage() {
     } finally { setBusy(false); }
   }
 
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(generatedUrl);
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 2000);
+    } catch (err) {
+      console.error('Erro ao copiar o link:', err);
+    }
+  };
+
   return <main className="grid gap-6">
     <header>
       <Link href="/app/admin/premio-dna/juri-tecnico" className="text-sm text-cyan">Voltar ao júri técnico</Link>
@@ -159,7 +170,18 @@ export default function CoachCategoryLinksPage() {
       {generatedUrl && <div className="grid gap-2 rounded-xl border border-cyan/25 p-4">
         <p className="text-sm font-bold">Copie agora: o endereço completo não será exibido novamente.</p>
         <input className="field" aria-label="Novo link exclusivo" readOnly value={generatedUrl} onFocus={(e) => e.currentTarget.select()} />
-        <button className="btn-ghost" onClick={() => void navigator.clipboard.writeText(generatedUrl)}>Copiar link</button>
+        <button className="btn-ghost" onClick={handleCopy}>
+      {copiado ? (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+          Copiado!
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+        </span>
+      ) : (
+        'Copiar link'
+      )}
+    </button>
       </div>}
     </section>
     <section className="grid gap-3 rounded-3xl border border-white/8 bg-panel p-5 sm:p-6">
