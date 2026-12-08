@@ -34,7 +34,6 @@ function uploadVideo(uploadUrl: string, file: File, onProgress: (percent: number
     xhr.send(file);
   });
 }
-
 const categoryKey = (c: Category) => `${c.eventId}|${c.id}`;
 const message = (error: unknown) => error instanceof Error ? error.message : "Não foi possível concluir a solicitação.";
 

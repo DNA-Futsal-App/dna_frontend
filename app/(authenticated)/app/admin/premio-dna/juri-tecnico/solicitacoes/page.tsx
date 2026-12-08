@@ -96,6 +96,18 @@ export default function TechnicalJuryApplicationsPage() {
     return () => { active = false; };
   }, []);
 
+  // Reset only when the request identity changes, before committing the render.
+  // The effect below is responsible only for the asynchronous request.
+  const applicationsRequestKey = JSON.stringify([editionId, filter, revision]);
+  const [previousApplicationsRequestKey, setPreviousApplicationsRequestKey] = useState(applicationsRequestKey);
+  if (applicationsRequestKey !== previousApplicationsRequestKey) {
+    setPreviousApplicationsRequestKey(applicationsRequestKey);
+    if (editionId) {
+      setLoading(true);
+      setApplications([]);
+    }
+  }
+
   useEffect(() => {
     if (!editionId) return;
     let active = true;

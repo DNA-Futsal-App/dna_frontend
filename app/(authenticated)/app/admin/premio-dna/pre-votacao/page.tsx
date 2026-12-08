@@ -42,6 +42,7 @@ type Entry = {
   average: number | null;
   myScore: number | null;
   finalistRank: number | null;
+  canScore?: boolean;
 };
 type Board = {
   entries: Entry[];
@@ -214,6 +215,7 @@ export default function AwardPreVoteAdminPage() {
   }
 
   async function saveScore(entry: Entry) {
+    if (!(entry.canScore ?? (board != null && !board.published))) return;
     const value = Number(drafts[entry.entryId] ?? entry.myScore ?? "");
     if (!Number.isInteger(value) || value < 1 || value > 10) {
       setError("Selecione uma nota válida de 1 a 10.");
@@ -472,6 +474,7 @@ export default function AwardPreVoteAdminPage() {
         {loadingBoard && <div className="flex justify-center py-10"><LoaderCircle className="size-8 animate-spin text-cyan" /></div>}
         {!loadingBoard && board?.entries.length === 0 && <p className="surface rounded-2xl p-6 text-muted">Não há inscrições aprovadas para os filtros selecionados.</p>}
         {!loadingBoard && board?.entries.map((entry, index) => {
+          const canScore = entry.canScore ?? !board.published;
           const draft = drafts[entry.entryId] ?? String(entry.myScore ?? "");
           const externalUrl = entry.externalUrl && /^https?:\/\//i.test(entry.externalUrl) ? entry.externalUrl : null;
           return (
@@ -501,14 +504,14 @@ export default function AwardPreVoteAdminPage() {
                 <div className="rounded-2xl border border-white/10 bg-black/15 p-5">
                   <p className="text-xs font-black uppercase tracking-widest text-muted">Média das notas</p>
                   <p className="mt-2 text-4xl font-black text-ivory">{entry.average == null ? "—" : entry.average.toFixed(2)}</p>
-                  <p className="mt-1 text-xs text-muted">{board.published ? "Média final" : "Médias ocultas até a confirmação"} • {entry.scoresCount} avaliação(ões)</p>
+                  <p className="mt-1 text-xs text-muted">{board.published ? (canScore ? "Avaliação complementar — finalistas preservados" : "Média final") : "Médias ocultas até a confirmação"} • {entry.scoresCount} avaliação(ões)</p>
                   <label className="mt-5 grid gap-2 text-sm font-bold">Sua nota (1 a 10)
-                    <select className="field" value={draft} disabled={board.published} onChange={(event) => setDrafts((current) => ({ ...current, [entry.entryId]: event.target.value }))}>
+                    <select className="field" value={draft} disabled={!canScore || busy !== null} onChange={(event) => setDrafts((current) => ({ ...current, [entry.entryId]: event.target.value }))}>
                       <option value="">Selecione a nota</option>
                       {Array.from({ length: 10 }, (_, i) => i + 1).map((value) => <option key={value} value={value}>{value}</option>)}
                     </select>
                   </label>
-                  <button type="button" className="btn-primary mt-3 w-full" disabled={board.published || busy !== null || !draft || Number(draft) === entry.myScore} onClick={() => void saveScore(entry)}>
+                  <button type="button" className="btn-primary mt-3 w-full" disabled={!canScore || busy !== null || !draft || Number(draft) === entry.myScore} onClick={() => void saveScore(entry)}>
                     {busy === entry.entryId ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />} Salvar nota
                   </button>
                 </div>
